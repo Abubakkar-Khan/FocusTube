@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+:root {
+  --ft-bg: #F3F3EF;
+  --ft-fg: #151515;
+  --ft-surface: #E8E8E3;
+  --ft-elevated: #FFFFFF;
+  --ft-muted: #777772;
+  --ft-border: #D3D3CD;
+  --ft-red: #E53935;
+}
+
+[data-theme="dark"] {
+  --ft-bg: #111111;
+  --ft-fg: #F3F3EF;
+  --ft-surface: #1B1B1B;
+  --ft-elevated: #1B1B1B;
+  --ft-muted: #A3A39D;
+  --ft-border: #333333;
+  --ft-red: #FF453A;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--ft-bg);
+  color: var(--ft-fg);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-tech {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.ft-transition {
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease, opacity 150ms ease;
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  transition-duration: 0.001ms !important;
+  animation-duration: 0.001ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+  }
+}
