@@ -25,10 +25,13 @@
   - [5.1 Multi-Label Scoring](#51-multi-label-scoring)
   - [5.2 Independent Content Signals](#52-independent-content-signals)
   - [5.3 Confidence Thresholds and Modes](#53-confidence-thresholds-and-modes)
+  - [5.4 Decision Engine Priority Flow (PlantUML)](#54-decision-engine-priority-flow-plantuml)
+  - [5.5 Video Card State Machine (PlantUML)](#55-video-card-state-machine-plantuml)
 - [6. YouTube Surface Integration](#6-youtube-surface-integration)
   - [6.1 Supported Surfaces](#61-supported-surfaces)
   - [6.2 Filtering Modes and User Overrides](#62-filtering-modes-and-user-overrides)
 - [7. Persistence, Privacy, and Security](#7-persistence-privacy-and-security)
+  - [7.1 Local Storage & IndexedDB Schema (PlantUML)](#71-local-storage--indexeddb-schema-plantuml)
 - [8. Build, Verification, and Installation](#8-build-verification-and-installation)
   - [8.1 Repository Structure](#81-repository-structure)
   - [8.2 Development Commands](#82-development-commands)
@@ -307,6 +310,99 @@ Content quality and format signals are evaluated separately from topic categorie
    - `balanced` mode: Filters when a blocked category scores `>= 0.65` (`probable`). Uncertain videos remain visible.
    - `strict` mode: Filters when `>= 0.65`, and blurs uncertain matches (`0.40–0.64`) for user review.
 
+### 5.4 Decision Engine Priority Flow (PlantUML)
+
+```plantuml
+@startuml
+!theme plain
+skinparam shadowing false
+
+title FocusTube — Decision Engine Priority Flow
+
+start
+
+if (enabled && filteringMode != "off"?) then (no)
+  :Return SHOW ("Filtering paused");
+  stop
+else (yes)
+endif
+
+if (allowedVideos[videoId]?) then (yes)
+  :Return SHOW (video exception);
+  stop
+elseif (blockedVideos[videoId]?) then (yes)
+  :Return HIDE or BLUR (video exception);
+  stop
+elseif (allowedChannels[channelKey]?) then (yes)
+  :Return SHOW (channel exception);
+  stop
+elseif (blockedChannels[channelKey]?) then (yes)
+  :Return HIDE or BLUR (channel exception);
+  stop
+endif
+
+if (shorts enabled && signals.shorts >= 0.80?) then (yes)
+  :Return HIDE or BLUR ("YouTube Shorts filter");
+  stop
+elseif (live enabled && signals.live >= 0.80?) then (yes)
+  :Return HIDE or BLUR ("Live stream filter");
+  stop
+elseif (clickbait enabled && signals.clickbait >= 0.65?) then (yes)
+  :Return HIDE or BLUR ("Clickbait detected");
+  stop
+elseif (lowInfo enabled && signals.lowInfo >= 0.65?) then (yes)
+  :Return HIDE or BLUR ("Low-information content");
+  stop
+endif
+
+:Find highest score among blockedCategories;
+
+if (bestBlockedScore >= probable (0.65)?) then (yes)
+  :Return HIDE or BLUR (blocked category);
+  stop
+elseif (confidenceMode == "strict"\n&& bestBlockedScore >= uncertain (0.40)?) then (yes)
+  :Return BLUR ("Blurred for review");
+  stop
+else (no)
+  :Return SHOW ("Allowed");
+  stop
+endif
+
+@enduml
+```
+
+### 5.5 Video Card State Machine (PlantUML)
+
+```plantuml
+@startuml
+!theme plain
+skinparam shadowing false
+
+title FocusTube — Video Card Lifecycle State Machine
+
+[*] --> Discovered : MutationObserver / yt-navigate-finish
+
+Discovered --> Extracting : extractMetadata(container)
+Extracting --> Ignored : Inside #movie_player or missing metadata
+Extracting --> Classifying : Valid VideoMetadata
+
+Classifying --> Evaluating : Cache hit or classifyVideoMetadata()
+
+Evaluating --> Visible : decision == "show"
+Evaluating --> Hidden : decision == "hide" (.ft-hidden)
+Evaluating --> Blurred : decision == "blur" (.ft-blurred + .ft-overlay)
+
+Blurred --> UserRevealed : Click "Reveal"
+Blurred --> ExceptionApplied : Click "Always show" / "Never block channel"
+ExceptionApplied --> Visible : clearContainerFilter()
+
+Visible --> Evaluating : onSettingsChanged (signature mismatch)
+Hidden --> Evaluating : onSettingsChanged (signature mismatch)
+Blurred --> Evaluating : onSettingsChanged (signature mismatch)
+
+@enduml
+```
+
 ---
 
 ## 6. YouTube Surface Integration
@@ -342,6 +438,79 @@ Content quality and format signals are evaluated separately from topic categorie
   - `chrome.storage.local`: User preferences, exceptions, and session counters.
   - `IndexedDB` (`focustube_db`): Cached `ClassificationResult` objects keyed by `videoId` and `modelVersion`, `FeedbackRecord` entries, and `DiagnosticEvent` logs.
 - **Data Reset**: Users can purge all IndexedDB caches, feedback logs, and diagnostics from **Settings -> Appearance -> Clear local data**.
+
+### 7.1 Local Storage & IndexedDB Schema (PlantUML)
+
+```plantuml
+@startuml
+!theme plain
+skinparam shadowing false
+
+title FocusTube — Local Storage & IndexedDB Schema
+
+package "chrome.storage.local" {
+  entity "focustube_settings" as SETTINGS {
+    * enabled : boolean
+    * filteringMode : "hide" | "blur" | "off"
+    * confidenceMode : "balanced" | "strict"
+    * blockedCategories : CategoryId[]
+    * contentFilters : ContentFilterSettings
+    * exceptions : ExceptionsState
+    * theme : "light" | "dark" | "system"
+    * reducedMotion : boolean
+    * blurTitles : boolean
+    * onboardingCompleted : boolean
+    * thresholds : ConfidenceThresholds
+    * modelVersion : string
+  }
+
+  entity "focustube_session_stats" as STATS {
+    * videosScanned : number
+    * videosFiltered : number
+    * sessionStartedAt : number
+    * lastUpdatedAt : number
+  }
+}
+
+package "IndexedDB (focustube_db v1)" {
+  entity "classification_cache" as CACHE {
+    * videoId : string <<PK>>
+    --
+    primaryCategory : CategoryId | null
+    secondaryCategories : CategoryId[]
+    scores : Record<CategoryId, number>
+    confidence : number
+    signals : ContentSignals
+    modelVersion : string
+    classifiedAt : number
+  }
+
+  entity "feedback_records" as FEEDBACK {
+    * id : string <<PK>>
+    --
+    videoId : string
+    title : string
+    channelName : string
+    predictedPrimary : CategoryId | null
+    correctedCategory : CategoryId
+    action : FeedbackAction
+    createdAt : number
+  }
+
+  entity "diagnostic_events" as DIAG {
+    * id : string <<PK>>
+    --
+    type : string
+    message : string
+    surface : YouTubeSurface
+    timestamp : number
+  }
+}
+
+SETTINGS ..> CACHE : invalidates on modelVersion change
+
+@enduml
+```
 
 ---
 

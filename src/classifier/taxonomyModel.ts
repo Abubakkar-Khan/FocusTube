@@ -48,9 +48,10 @@ const CATEGORY_SIGNALS: Record<CategoryId, WeightedTerm[]> = {
     { pattern: /\b(viral|trending|trailer|movie review|box office|netflix|reality tv|interview|podcast|cinema|hollywood|bollywood|anime|kpop)\b/i, weight: 0.38 },
   ],
   music: [
-    { pattern: /\b(official music video|official video|official audio|lyric video|lyrics|remix|cover|acoustic|live performance)\b/i, weight: 0.50 },
-    { pattern: /\b(album|ep|concert|dj set|lo-fi|lofi|beats|symphony|guitar|piano|hip hop|pop song|music|song|songs|mv)\b/i, weight: 0.42 },
-    { pattern: /\b(ft\.|feat\.|prod\. by|vevo)\b/i, weight: 0.38 },
+    { pattern: /\b(official music video|official video|official audio|official visualizer|lyric video|lyrics|remix|cover|acoustic|live performance|unplugged)\b/i, weight: 0.55 },
+    { pattern: /\b(album|full album|ep|concert|tiny desk|boiler room|coke studio|dj set|lo-fi|lofi|beats|symphony|guitar|piano|hip hop|hip-hop|pop song|music|song|songs|mv|ost|soundtrack|mashup|karaoke|instrumental|freestyle|phonk|edm|slowed|reverb|sped up)\b/i, weight: 0.45 },
+    { pattern: /\b(ft\.|feat\.|prod\. by|vevo|records|music video)\b/i, weight: 0.44 },
+    { pattern: /(\s-\s*Topic$|\bVEVO\b|\bOfficial\b.*\bMusic\b)/i, weight: 0.55 },
   ],
   sports: [
     { pattern: /\b(football|soccer|cricket|nba|nfl|mlb|nhl|ufc|mma|boxing|wwe|formula 1|f1|tennis|olympics|champions league|premier league|ipl)\b/i, weight: 0.48 },

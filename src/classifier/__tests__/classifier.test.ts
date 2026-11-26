@@ -96,4 +96,21 @@ describe('FocusTube Taxonomy & Classifier', () => {
     expect(decision.action).toBe('blur');
     expect(decision.matchedSignal).toBe('shorts');
   });
+
+  it('classifies music videos and - Topic channels reliably', () => {
+    const meta = makeMeta({
+      title: 'Midnight Echoes (Official Audio)',
+      channelName: 'Artist - Topic',
+    });
+    const classification = classifyVideoMetadata(meta);
+    expect(classification.primaryCategory).toBe('music');
+    expect(classification.confidence).toBeGreaterThanOrEqual(0.65);
+
+    const decision = evaluateFilterDecision(meta, classification, {
+      ...DEFAULT_SETTINGS,
+      blockedCategories: [...DEFAULT_SETTINGS.blockedCategories, 'music'],
+    });
+    expect(decision.action).toBe('hide');
+    expect(decision.matchedCategory).toBe('music');
+  });
 });

@@ -51,10 +51,8 @@ function clearContainerFilter(container: HTMLElement): void {
   container.classList.remove('ft-hidden', 'ft-blurred', 'ft-blur-titles');
   container.removeAttribute('data-ft-decision');
   container.removeAttribute('data-ft-reason');
-  const existingOverlay = container.querySelector(':scope > .ft-overlay');
-  existingOverlay?.remove();
-  const existingMenu = container.querySelector(':scope > .ft-menu');
-  existingMenu?.remove();
+  container.querySelectorAll('.ft-thumb-host').forEach((el) => el.classList.remove('ft-thumb-host'));
+  container.querySelectorAll('.ft-overlay, .ft-menu').forEach((el) => el.remove());
 }
 
 async function recordFeedback(
@@ -73,22 +71,49 @@ async function recordFeedback(
   });
 }
 
+function getShortLabel(decision: FilterDecision): string {
+  if (decision.matchedCategory) {
+    return CATEGORY_MAP[decision.matchedCategory].name;
+  }
+  if (decision.matchedSignal === 'shorts') return 'YouTube Shorts';
+  if (decision.matchedSignal === 'live') return 'Live Stream';
+  if (decision.matchedSignal === 'clickbait') return 'Clickbait';
+  if (decision.matchedSignal === 'lowInfo') return 'Low-Info Content';
+  if (decision.overriddenByException) return 'Blocked Exception';
+  return 'Filtered Content';
+}
+
 function attachBlurOverlay(
   container: HTMLElement,
   meta: VideoMetadata,
   classification: ClassificationResult,
   decision: FilterDecision,
 ): void {
+  const thumbHost =
+    container.querySelector<HTMLElement>(
+      'ytd-thumbnail, yt-thumbnail-view-model, #thumbnail, a.yt-lockup-view-model__content-image',
+    ) ?? container;
+  thumbHost.classList.add('ft-thumb-host');
+
   const overlay = document.createElement('div');
   overlay.className = 'ft-overlay';
+
+  const badge = document.createElement('div');
+  badge.className = 'ft-overlay-badge';
 
   const dot = document.createElement('span');
   dot.className = 'ft-overlay-dot';
 
-  const reasonSpan = document.createElement('span');
-  reasonSpan.className = 'ft-overlay-reason';
-  reasonSpan.textContent = decision.reason;
-  reasonSpan.title = decision.reason;
+  const blockedText = document.createElement('span');
+  blockedText.textContent = 'BLOCKED';
+
+  badge.appendChild(dot);
+  badge.appendChild(blockedText);
+
+  const categorySpan = document.createElement('div');
+  categorySpan.className = 'ft-overlay-category';
+  categorySpan.textContent = getShortLabel(decision);
+  categorySpan.title = decision.reason;
 
   const actions = document.createElement('div');
   actions.className = 'ft-overlay-actions';
@@ -113,7 +138,7 @@ function attachBlurOverlay(
   menuBtn.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    const existing = container.querySelector(':scope > .ft-menu');
+    const existing = thumbHost.querySelector(':scope > .ft-menu');
     if (existing) {
       existing.remove();
       return;
@@ -189,15 +214,15 @@ function attachBlurOverlay(
       });
     }
 
-    container.appendChild(menu);
+    thumbHost.appendChild(menu);
   });
 
   actions.appendChild(revealBtn);
   actions.appendChild(menuBtn);
-  overlay.appendChild(dot);
-  overlay.appendChild(reasonSpan);
+  overlay.appendChild(badge);
+  overlay.appendChild(categorySpan);
   overlay.appendChild(actions);
-  container.appendChild(overlay);
+  thumbHost.appendChild(overlay);
 }
 
 function applyShortsShelves(settings: FocusTubeSettings): void {
