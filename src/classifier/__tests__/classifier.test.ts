@@ -113,4 +113,22 @@ describe('FocusTube Taxonomy & Classifier', () => {
     expect(decision.action).toBe('hide');
     expect(decision.matchedCategory).toBe('music');
   });
+
+  it('uses Stage-2 TF-IDF to classify implicit titles without explicit Stage-1 keywords', () => {
+    const foodRes = classifyVideoMetadata(
+      makeMeta({
+        title: 'Crispy Garlic Butter Sourdough Bread Without Kneading',
+      }),
+    );
+    expect(foodRes.primaryCategory).toBe('food_cooking');
+    expect(foodRes.confidence).toBeGreaterThanOrEqual(0.65);
+
+    const bizRes = classifyVideoMetadata(
+      makeMeta({
+        title: 'Why Boeing Collapsed Under Its Own Supply Chain Debt',
+      }),
+    );
+    expect(bizRes.primaryCategory).toBe('business_finance');
+    expect(bizRes.confidence).toBeGreaterThanOrEqual(0.65);
+  });
 });

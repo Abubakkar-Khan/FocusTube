@@ -6,6 +6,7 @@ import type {
   VideoMetadata,
 } from '../shared/types';
 import { analyzeClickbait } from './clickbait';
+import { scoreTfidfModel } from './tfidfModel';
 
 interface WeightedTerm {
   pattern: RegExp;
@@ -108,6 +109,7 @@ export function classifyVideoMetadata(metadata: VideoMetadata): ClassificationRe
   const contextText = `${description} ${channel} ${tags} ${nativeCat}`;
 
   const rawScores = {} as Record<CategoryId, number>;
+  const tfidfScores = scoreTfidfModel(titleText, contextText);
 
   for (const category of CATEGORIES) {
     const rules = CATEGORY_SIGNALS[category.id];
@@ -124,10 +126,11 @@ export function classifyVideoMetadata(metadata: VideoMetadata): ClassificationRe
       }
     }
 
-    // Sigmoid-like squashing into [0, 0.98] calibrated so strong single-keyword hits
-    // clear probable threshold (0.65+) while weak hits stay uncertain (0.40-0.64)
-    const calibrated = score > 0 ? Math.min(0.98, 1 - Math.exp(-score * 2.8)) : 0;
-    rawScores[category.id] = Number(calibrated.toFixed(3));
+    // Stage 1: calibrated rule score; Stage 2: TF-IDF catches implicit titles
+    const stage1 = score > 0 ? Math.min(0.98, 1 - Math.exp(-score * 2.8)) : 0;
+    const stage2 = tfidfScores[category.id] ?? 0;
+    const blended = Math.max(stage1, stage2 * 0.92, stage1 * 0.75 + stage2 * 0.35);
+    rawScores[category.id] = Number(Math.min(0.98, blended).toFixed(3));
   }
 
   const sorted = (Object.entries(rawScores) as Array<[CategoryId, number]>)

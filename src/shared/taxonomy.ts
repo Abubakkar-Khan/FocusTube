@@ -134,7 +134,7 @@ export const DEFAULT_BLOCKED_CATEGORIES: CategoryId[] = [
   'kids_family',
 ];
 
-export const MODEL_VERSION = 'ft-local-semantic-v1.0.0';
+export const MODEL_VERSION = 'ft-hybrid-tfidf-v1.1.0';
 export const EXTENSION_VERSION = '1.0.0';
 
 export const DEFAULT_SETTINGS: FocusTubeSettings = {
