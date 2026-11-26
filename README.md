@@ -78,19 +78,20 @@ flowchart TB
     DECISION["Decision Engine (src/classifier/decisionEngine.ts)"]
   end
 
-  YTDOM <-->|"MutationObserver & .ft-hidden / .ft-blurred"| CS
+  YTDOM -->|"MutationObserver"| CS
+  CS -->|".ft-hidden / .ft-blurred"| YTDOM
   CS -->|"Extract VideoMetadata"| EXTRACTOR
   CS -->|"classifyVideo(meta)"| ENGINE
-  ENGINE <-->|"Read/Write ClassificationResult"| IDB
+  ENGINE -->|"Read/Write ClassificationResult"| IDB
   CS -->|"evaluateFilterDecision()"| DECISION
-  CS <-->|"getSettings / onSettingsChanged / stats"| CHROME_STORE
+  CS -->|"getSettings / onSettingsChanged / stats"| CHROME_STORE
 
-  POPUP <-->|"Read/Update settings & stats"| CHROME_STORE
-  OPTIONS <-->|"Read/Update settings"| CHROME_STORE
-  OPTIONS <-->|"Read/Clear feedback & cache"| IDB
+  POPUP -->|"Read/Update settings & stats"| CHROME_STORE
+  OPTIONS -->|"Read/Update settings"| CHROME_STORE
+  OPTIONS -->|"Read/Clear feedback & cache"| IDB
   ONBOARD -->|"Save initial preferences"| CHROME_STORE
 
-  BG <-->|"Sync badge state"| CHROME_STORE
+  BG -->|"Sync badge state"| CHROME_STORE
   BG -->|"Open on first install"| ONBOARD
 ```
 
@@ -120,7 +121,8 @@ flowchart LR
 
   DOM -->|"Visible card HTML"| P1
   P1 -->|"VideoMetadata"| P2
-  P2 <-->|"Lookup by videoId + modelVersion"| D2
+  P2 -->|"Lookup by videoId and modelVersion"| D2
+  D2 -->|"Cached result"| P2
   P2 -->|"Cache miss"| P3
   P3 -->|"ClassificationResult"| P2
   P2 -->|"ClassificationResult"| P4
@@ -150,7 +152,7 @@ sequenceDiagram
   ENG-->>CS: ClassificationResult
   CS->>DOM: Apply .ft-hidden / .ft-blurred / show
 
-  Note over UI,DOM: Live Settings Update (<300ms)
+  Note over UI,DOM: Live Settings Update (under 300ms)
   UI->>STORE: updateSettings(next)
   STORE->>CS: onSettingsChanged(next)
   CS->>CS: scheduleScan(20ms)
@@ -180,11 +182,11 @@ classDiagram
   class ClassificationResult {
     +string videoId
     +CategoryId primaryCategory
-    +CategoryId[] secondaryCategories
+    +List~CategoryId~ secondaryCategories
     +Record scores
     +number confidence
     +ContentSignals signals
-    +string[] clickbaitReasons
+    +List~string~ clickbaitReasons
     +string modelVersion
     +number classifiedAt
   }
@@ -200,7 +202,7 @@ classDiagram
     +boolean enabled
     +FilteringMode filteringMode
     +ConfidenceMode confidenceMode
-    +CategoryId[] blockedCategories
+    +List~CategoryId~ blockedCategories
     +ContentFilterSettings contentFilters
     +ExceptionsState exceptions
     +ThemePreference theme
@@ -327,7 +329,7 @@ flowchart TD
 stateDiagram-v2
   [*] --> Discovered : MutationObserver / yt-navigate-finish
   Discovered --> Extracting : extractMetadata(container)
-  Extracting --> Ignored : Inside #movie_player or missing metadata
+  Extracting --> Ignored : Inside movie_player or missing metadata
   Extracting --> Classifying : Valid VideoMetadata
   Classifying --> Evaluating : Cache hit or classifyVideoMetadata()
 
@@ -388,7 +390,7 @@ erDiagram
     boolean enabled
     string filteringMode
     string confidenceMode
-    string[] blockedCategories
+    string_array blockedCategories
     string theme
     boolean reducedMotion
     boolean blurTitles
@@ -406,7 +408,7 @@ erDiagram
   CLASSIFICATION_CACHE {
     string videoId PK
     string primaryCategory
-    string[] secondaryCategories
+    string_array secondaryCategories
     number confidence
     string modelVersion
     number classifiedAt
